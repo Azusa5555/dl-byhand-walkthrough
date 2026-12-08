@@ -22,6 +22,28 @@ Interactive [`byhand.ai`](https://pro.byhand.ai/)-style architecture & PyTorch c
 
 ---
 
+## Visual Showcase
+
+### 1. Hierarchical Architecture & Diagram → Code Linking (Dark Mode)
+
+Expand or collapse multi-level modules (`GQA Attention + RoPE`, `SwiGLU FeedForward`) on demand. Clicking any node (`Grouped-Query SDPA`) highlights matching PyTorch forward lines in **gold** and scrolls to them automatically.
+
+![Dark Mode Multi-Level Expand & Diagram-to-Code Gold Highlighting](./assets/preview_dark_link.png)
+
+### 2. Model Scale Toggle, Light Mode & Code → Diagram Auto-Expand
+
+Switch model configurations (`Base · 2048D` ↔ `Large · 4096D`) and toggle **Daylight / Dark** themes with one click. Clicking any PyTorch line (e.g. Line 27 `SwiGLU`) highlights corresponding modules in **blue** and automatically expands collapsed ancestor containers.
+
+![Light Mode Scale Switch & Code-to-Diagram Blue Auto-Expand](./assets/preview_light_codelink.png)
+
+### 3. Live Draw.io (`.drawio` XML) Export
+
+Serialize the exact current view—preserving active config values, expand/collapse state, `swimlane` container nesting, trapezoids, orthogonal routed edges, and theme colors—into standard `<mxfile>` XML for copy or `.drawio` download.
+
+![Draw.io XML Export Modal](./assets/preview_drawio_export.png)
+
+---
+
 ## Repository Structure
 
 ```text
@@ -30,6 +52,7 @@ dl-byhand-walkthrough/
 ├── README.zh-CN.md                      # 简体中文文档
 ├── LICENSE                              # MIT License
 ├── SKILL.md                             # Main skill instructions & workflow
+├── assets/                              # Showcase screenshots for README
 ├── references/
 │   ├── theme_and_layout_spec.md         # Dark/Light theme tokens & SVG anti-collision rules
 │   └── drawio_export_spec.md            # Live scene-graph to <mxfile> XML serializer spec

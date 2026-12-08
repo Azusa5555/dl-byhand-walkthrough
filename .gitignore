@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 *.log
 *.png
+!assets/*.png
 .DS_Store
 Thumbs.db
 scratch/

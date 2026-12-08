@@ -22,6 +22,28 @@
 
 ---
 
+## 效果与功能展示
+
+### 1. 层级架构展开与「图 → 代码」金色联动（暗色模式）
+
+支持双击或按 `Enter` 分层展开/收起子模块（`GQA Attention + RoPE`、`SwiGLU FeedForward`）。点击左侧任意计算块（如 `Grouped-Query SDPA`），右侧代码窗会自动滚动并以**金色**高亮对应前向实现行。
+
+![暗色模式多级展开与图到代码金色高亮联动](./assets/preview_dark_link.png)
+
+### 2. 配置切换、日间浅色模式与「代码 → 图」自动展开
+
+顶栏支持实时切换模型配置（如 `Base · 2048D` ↔ `Large · 4096D`）以及**暗色 / 日间模式**；点击右侧任意代码行（如第 27 行 `SwiGLU`），左侧会自动展开已折叠的父容器并以**蓝色**高亮对应算子。
+
+![日间模式模型尺度切换与代码到图蓝色自动展开联动](./assets/preview_light_codelink.png)
+
+### 3. 一键导出可编辑 Draw.io (`.drawio`) XML 代码
+
+基于当前架构图的实时图元（所见即所得，完整保留当前配置维度、容器 `swimlane` 嵌套、梯形投影、正交箭头拐点与深浅配色）自动生成 `<mxfile>` XML，支持一键复制或下载 `.drawio` 文件用于论文/汇报配图再编辑。
+
+![Draw.io XML 导出弹窗预览](./assets/preview_drawio_export.png)
+
+---
+
 ## 目录结构
 
 ```text
@@ -30,6 +52,7 @@ dl-byhand-walkthrough/
 ├── README.zh-CN.md                      # 简体中文文档
 ├── LICENSE                              # MIT 开源协议
 ├── SKILL.md                             # Skill 核心工作流与约束指令
+├── assets/                              # README 展示截图
 ├── references/
 │   ├── theme_and_layout_spec.md         # 日间/暗色主题 Token 与 SVG 防碰撞排版规范
 │   └── drawio_export_spec.md            # Scene Graph 实时录制与 Draw.io XML 序列化规范
