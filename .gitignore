@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.log
+*.png
+.DS_Store
+Thumbs.db
+scratch/
+previews/
+tmp_*/
+val_report.json
+preview_report.json
+drawio_check.json

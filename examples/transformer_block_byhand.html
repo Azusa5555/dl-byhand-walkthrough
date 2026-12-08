@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pre-LN GQA + SwiGLU Transformer Block — dl-byhand-walkthrough Demo</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #0b0b0c;
+      color: #e5e7eb;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .bh-shell {
+      --bh-bg-canvas: #0b0b0c;
+      --bh-bg-code: #0d0e11;
+      --bh-bg-header: #0f1014;
+      --bh-bg-panel: rgba(20, 21, 26, 0.92);
+      --bh-bg-btn-active: #232732;
+      --bh-border: #222429;
+      --bh-border-subtle: #1e2027;
+      --bh-border-strong: #2c2f38;
+      --bh-text: #f3f4f6;
+      --bh-text-sub: #9ca3af;
+      --bh-text-muted: #6b7280;
+      --bh-text-io: #cbd5e1;
+      --bh-code-no: #525866;
+      --bh-scroll-thumb: #2c303a;
+      --bh-edge: #9ca3af;
+      --bh-edge-skip: #7c8494;
+      --bh-group-bg: rgba(20, 22, 27, 0.72);
+      --bh-group-stroke: #3f4552;
+      --bh-pill-bg: #15171c;
+      --bh-pill-stroke: #464d5c;
+      --bh-pill-text: #e5e7eb;
+      --bh-sel: #f5c542;
+      --bh-sel-bg: rgba(245, 197, 66, 0.13);
+      --bh-sel-bg-pri: rgba(245, 197, 66, 0.22);
+      --bh-sel-glow: rgba(245, 197, 66, 0.35);
+      --bh-badge-bg: #26200b;
+      --bh-badge-text: #fde68a;
+      --bh-lit: #60a5fa;
+      --bh-lit-fill: #142847;
+      --bh-lit-pill-fill: #173056;
+      --bh-lit-bg: rgba(96, 165, 250, 0.18);
+      --bh-lit-glow: rgba(96, 165, 250, 0.45);
+      --bh-hover-row: rgba(255, 255, 255, 0.04);
+      --bh-hint-bg: rgba(11, 11, 12, 0.85);
+      --bh-emb-fill: #2b161d; --bh-emb-stroke: #8f4259;
+      --bh-att-fill: #1b172c; --bh-att-stroke: #6b56b3;
+      --bh-str-fill: #17191f; --bh-str-stroke: #555c6a;
+      --bh-nrm-fill: #181a20; --bh-nrm-stroke: #636b7a;
+      --bh-out-fill: #102624; --bh-out-stroke: #2f857a;
+      --bh-tk-key: #e5c07b; --bh-tk-num: #d19a66; --bh-tk-str: #e06c75; --bh-tk-cmt: #6b7280; --bh-tk-txt: #e5e7eb;
+
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 760px;
+      height: 100vh;
+      max-height: 100vh;
+      background: var(--bh-bg-canvas);
+      color: var(--bh-text);
+      overflow: hidden;
+    }
+
+    .bh-shell.theme-light {
+      --bh-bg-canvas: #f8fafc;
+      --bh-bg-code: #ffffff;
+      --bh-bg-header: #f1f5f9;
+      --bh-bg-panel: rgba(255, 255, 255, 0.94);
+      --bh-bg-btn-active: #e2e8f0;
+      --bh-border: #cbd5e1;
+      --bh-border-subtle: #e2e8f0;
+      --bh-border-strong: #cbd5e1;
+      --bh-text: #0f172a;
+      --bh-text-sub: #475569;
+      --bh-text-muted: #64748b;
+      --bh-text-io: #334155;
+      --bh-code-no: #94a3b8;
+      --bh-scroll-thumb: #cbd5e1;
+      --bh-edge: #64748b;
+      --bh-edge-skip: #94a3b8;
+      --bh-group-bg: rgba(241, 245, 249, 0.78);
+      --bh-group-stroke: #94a3b8;
+      --bh-pill-bg: #ffffff;
+      --bh-pill-stroke: #94a3b8;
+      --bh-pill-text: #1e293b;
+      --bh-sel: #d97706;
+      --bh-sel-bg: rgba(245, 158, 11, 0.14);
+      --bh-sel-bg-pri: rgba(245, 158, 11, 0.25);
+      --bh-sel-glow: rgba(217, 119, 6, 0.28);
+      --bh-badge-bg: #fef3c7;
+      --bh-badge-text: #92400e;
+      --bh-lit: #0284c7;
+      --bh-lit-fill: #e0f2fe;
+      --bh-lit-pill-fill: #bae6fd;
+      --bh-lit-bg: rgba(14, 165, 233, 0.14);
+      --bh-lit-glow: rgba(2, 132, 199, 0.30);
+      --bh-hover-row: rgba(15, 23, 42, 0.04);
+      --bh-hint-bg: rgba(248, 250, 252, 0.9);
+      --bh-emb-fill: #fdf2f8; --bh-emb-stroke: #db2777;
+      --bh-att-fill: #eef2ff; --bh-att-stroke: #4f46e5;
+      --bh-str-fill: #f1f5f9; --bh-str-stroke: #64748b;
+      --bh-nrm-fill: #e2e8f0; --bh-nrm-stroke: #64748b;
+      --bh-out-fill: #f0fdfa; --bh-out-stroke: #0d9488;
+      --bh-tk-key: #7c3aed; --bh-tk-num: #d97706; --bh-tk-str: #dc2626; --bh-tk-cmt: #64748b; --bh-tk-txt: #0f172a;
+    }
+
+    .bh-split { display: flex; flex-direction: row; flex: 1 1 auto; min-height: 0; width: 100%; }
+    .bh-diagram-pane {
+      position: relative; flex: 1 1 50%; min-width: 0; min-height: 0;
+      background: var(--bh-bg-canvas); border-right: 1px solid var(--bh-border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .bh-code-pane {
+      position: relative; flex: 1 1 50%; min-width: 0; min-height: 0;
+      background: var(--bh-bg-code); display: flex; flex-direction: column; overflow: hidden;
+    }
+    @media (max-width: 900px) {
+      .bh-shell { height: auto; max-height: none; overflow: visible; }
+      .bh-split { flex-direction: column; }
+      .bh-diagram-pane { flex: none; border-right: none; border-bottom: 1px solid var(--bh-border); height: 480px; }
+      .bh-code-pane { flex: none; height: 500px; }
+    }
+
+    .bh-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--bh-border-subtle);
+      background: var(--bh-bg-canvas); flex-shrink: 0; z-index: 20;
+    }
+    .bh-tool-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .bh-pill-group {
+      display: inline-flex; align-items: center; background: var(--bh-bg-panel);
+      border: 1px solid var(--bh-border-strong); border-radius: 999px; padding: 2px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    }
+    .bh-pill-btn {
+      appearance: none; border: none; background: transparent; color: var(--bh-text-sub);
+      font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px;
+      cursor: pointer; white-space: nowrap; transition: background 0.14s ease, color 0.14s ease;
+    }
+    .bh-pill-btn:hover { color: var(--bh-text); }
+    .bh-pill-btn.active { background: var(--bh-bg-btn-active); color: var(--bh-text); font-weight: 600; }
+
+    .bh-zoom {
+      display: inline-flex; align-items: center; background: var(--bh-bg-panel);
+      border: 1px solid var(--bh-border-strong); border-radius: 999px; padding: 2px 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); user-select: none;
+    }
+    .bh-zoom button {
+      appearance: none; border: none; background: transparent; color: var(--bh-text-sub);
+      font-size: 12px; font-variant-numeric: tabular-nums; padding: 5px 8px;
+      border-radius: 999px; cursor: pointer;
+    }
+    .bh-zoom button:hover { background: var(--bh-bg-btn-active); color: var(--bh-text); }
+
+    .bh-canvas-scroll {
+      flex: 1 1 auto; overflow: auto; padding: 14px 12px 32px 12px;
+      display: flex; justify-content: center; align-items: flex-start;
+      scrollbar-width: thin; scrollbar-color: var(--bh-scroll-thumb) var(--bh-bg-canvas);
+    }
+    svg.bh-svg { display: block; overflow: visible; user-select: none; flex-shrink: 0; }
+    .edge-data { fill: none; stroke: var(--bh-edge); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+    .edge-skip { fill: none; stroke: var(--bh-edge-skip); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+    .edge-dot { fill: var(--bh-edge); }
+    .arrow-head { fill: var(--bh-edge); }
+
+    .node-wrap { cursor: pointer; }
+    .node-wrap .face { transition: filter 0.14s ease, stroke 0.14s ease, fill 0.14s ease; }
+    .node-wrap:hover .face { filter: brightness(1.08); }
+
+    .fam-embedding .face { fill: var(--bh-emb-fill); stroke: var(--bh-emb-stroke); stroke-width: 1.35; }
+    .fam-embedding .bar  { fill: var(--bh-emb-stroke); }
+    .fam-attention .face { fill: var(--bh-att-fill); stroke: var(--bh-att-stroke); stroke-width: 1.35; }
+    .fam-structure .face { fill: var(--bh-str-fill); stroke: var(--bh-str-stroke); stroke-width: 1.3; }
+    .fam-norm .face      { fill: var(--bh-nrm-fill); stroke: var(--bh-nrm-stroke); stroke-width: 1.3; }
+    .fam-output .face    { fill: var(--bh-out-fill); stroke: var(--bh-out-stroke); stroke-width: 1.35; }
+
+    .group-frame { fill: var(--bh-group-bg); stroke: var(--bh-group-stroke); stroke-width: 1.2; rx: 9; }
+    .group-title-pill { fill: var(--bh-pill-bg); stroke: var(--bh-pill-stroke); stroke-width: 1.1; }
+    .group-title-text { fill: var(--bh-pill-text); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    .lbl-title { fill: var(--bh-text); font-size: 12.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .lbl-sub { fill: var(--bh-text-sub); font-size: 11px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .lbl-io { fill: var(--bh-text-io); font-size: 12px; font-style: italic; text-anchor: middle; dominant-baseline: central; }
+    .lbl-op { fill: var(--bh-text); font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+
+    .node-wrap.sel .face, .group-wrap.sel > .group-frame { stroke: var(--bh-sel) !important; stroke-width: 2.1 !important; filter: drop-shadow(0 0 6px var(--bh-sel-glow)); }
+    .group-wrap.sel .group-title-pill { stroke: var(--bh-sel) !important; }
+    .node-wrap.lit .face, .group-wrap.lit > .group-frame { stroke: var(--bh-lit) !important; stroke-width: 2.2 !important; fill: var(--bh-lit-fill) !important; filter: drop-shadow(0 0 8px var(--bh-lit-glow)); }
+    .group-wrap.lit .group-title-pill { stroke: var(--bh-lit) !important; fill: var(--bh-lit-pill-fill) !important; }
+
+    .enter-badge rect { fill: var(--bh-badge-bg); stroke: var(--bh-sel); stroke-width: 1; }
+    .enter-badge text { fill: var(--bh-badge-text); font-size: 11px; font-weight: 500; dominant-baseline: central; }
+    .enter-badge { cursor: pointer; }
+
+    .bh-code-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px; border-bottom: 1px solid var(--bh-border-subtle);
+      background: var(--bh-bg-header); font-size: 12px; color: var(--bh-text-sub); flex-shrink: 0;
+    }
+    .bh-code-header .code-title { color: var(--bh-text); font-weight: 500; }
+    .bh-code-header .badge-hint { font-size: 11.5px; color: var(--bh-text-sub); }
+    .bh-code-scroll {
+      flex: 1 1 auto; overflow: auto; padding: 10px 0 28px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.8px; line-height: 1.52;
+      scrollbar-width: thin; scrollbar-color: var(--bh-scroll-thumb) var(--bh-bg-code);
+    }
+    .code-row { display: flex; align-items: baseline; padding: 0 14px 0 0; border-left: 3px solid transparent; white-space: pre; min-width: max-content; }
+    .code-row.linked { cursor: pointer; }
+    .code-row.linked:hover { background: var(--bh-hover-row); }
+    .code-row.sel { background: var(--bh-sel-bg); border-left-color: var(--bh-sel); }
+    .code-row.sel-primary { background: var(--bh-sel-bg-pri); border-left-color: var(--bh-sel); }
+    .code-row.hot { background: var(--bh-lit-bg) !important; border-left-color: var(--bh-lit) !important; }
+    .code-no { display: inline-block; width: 40px; padding-right: 12px; text-align: right; color: var(--bh-code-no); user-select: none; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .code-row.sel .code-no, .code-row.sel-primary .code-no { color: var(--bh-sel); }
+    .code-row.hot .code-no { color: var(--bh-lit); font-weight: 600; }
+
+    .tk-key { color: var(--bh-tk-key); font-weight: 500; }
+    .tk-num { color: var(--bh-tk-num); }
+    .tk-str { color: var(--bh-tk-str); }
+    .tk-cmt { color: var(--bh-tk-cmt); font-style: italic; }
+    .tk-txt { color: var(--bh-tk-txt); }
+
+    .bh-footer-hint {
+      position: absolute; left: 12px; bottom: 8px; z-index: 15; font-size: 12px;
+      color: var(--bh-text-muted); background: var(--bh-hint-bg); padding: 3px 8px; border-radius: 6px; pointer-events: none;
+    }
+
+    .bh-modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58); backdrop-filter: blur(4px);
+      z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .bh-modal-backdrop.open { display: flex; }
+    .bh-modal {
+      width: min(760px, 100%); max-height: 86vh; display: flex; flex-direction: column;
+      background: var(--bh-bg-code); color: var(--bh-text); border: 1px solid var(--bh-border-strong);
+      border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); overflow: hidden;
+    }
+    .bh-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--bh-border-subtle); background: var(--bh-bg-header); }
+    .bh-modal-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; }
+    .bh-modal-textarea {
+      width: 100%; height: 340px; resize: vertical; background: var(--bh-bg-canvas); color: var(--bh-text);
+      border: 1px solid var(--bh-border-strong); border-radius: 8px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; line-height: 1.45;
+    }
+    .bh-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    .bh-action-btn {
+      appearance: none; border: 1px solid var(--bh-border-strong); background: var(--bh-bg-btn-active);
+      color: var(--bh-text); font-size: 12px; font-weight: 500; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="bh-shell" id="app">
+    <div class="bh-split">
+      <section class="bh-diagram-pane" aria-label="Diagram">
+        <div class="bh-toolbar">
+          <div class="bh-tool-group">
+            <div class="bh-pill-group" role="tablist" aria-label="Model Scale">
+              <button class="bh-pill-btn active" data-ds="base">Base · 2048D (16H/4KV)</button>
+              <button class="bh-pill-btn" data-ds="large">Large · 4096D (32H/8KV)</button>
+            </div>
+            <div class="bh-pill-group">
+              <button class="bh-pill-btn" id="btn-expand-all">全部展开</button>
+              <button class="bh-pill-btn" id="btn-collapse-all">全部折叠</button>
+            </div>
+          </div>
+
+          <div class="bh-tool-group">
+            <div class="bh-pill-group">
+              <button class="bh-pill-btn" id="btn-export-drawio">导出 Draw.io</button>
+              <button class="bh-pill-btn" id="btn-theme">☀️ 日间</button>
+            </div>
+            <div class="bh-zoom">
+              <button id="zoom-out" title="Zoom out (-)">−</button>
+              <button id="zoom-fit" title="Fit (0)">100%</button>
+              <button id="zoom-in" title="Zoom in (+)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bh-canvas-scroll" id="canvas-scroll">
+          <svg class="bh-svg" id="diagram-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+        <div class="bh-footer-hint">点击模块联动代码 · 双击/Enter 展开内部 · 0 自适应</div>
+      </section>
+
+      <section class="bh-code-pane" aria-label="PyTorch Implementation">
+        <div class="bh-code-header">
+          <span class="font-mono code-title">PyTorch · TransformerBlock (GQA + RoPE + SwiGLU)</span>
+          <span class="badge-hint" id="active-badge">点击代码行高亮左侧模块</span>
+        </div>
+        <div class="bh-code-scroll" id="code-scroll"></div>
+      </section>
+    </div>
+
+    <div class="bh-modal-backdrop" id="drawio-modal" role="dialog" aria-modal="true">
+      <div class="bh-modal">
+        <div class="bh-modal-head">
+          <span class="font-semibold text-sm">导出 Draw.io 结构图 XML</span>
+          <button class="bh-pill-btn" id="btn-close-drawio">✕ 关闭</button>
+        </div>
+        <div class="bh-modal-body">
+          <div class="text-xs opacity-80" id="drawio-summary"></div>
+          <textarea class="bh-modal-textarea" id="drawio-xml-box" readonly spellcheck="false"></textarea>
+          <div class="bh-modal-actions">
+            <button class="bh-action-btn" id="btn-copy-drawio">复制 XML</button>
+            <button class="bh-action-btn" id="btn-download-drawio">下载 .drawio 文件</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const MODEL_CFG = {
+        base: { name: "Base", dModel: 2048, nHead: 16, nKv: 4, headDim: 128, dFfn: 5632, seqLen: 1024 },
+        large: { name: "Large", dModel: 4096, nHead: 32, nKv: 8, headDim: 128, dFfn: 14336, seqLen: 2048 },
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const expandAllInit = params.get("expand") === "all";
+      const state = {
+        ds: params.get("ds") === "large" ? "large" : "base",
+        theme: params.get("theme") === "light" ? "light" : "dark",
+        expanded: { attn_block: expandAllInit, ffn_block: expandAllInit },
+        selectedNode: params.get("sel") || null,
+        litNodes: new Set(),
+        hotLineIdx: null,
+        zoom: 1.0,
+        fitMode: true,
+      };
+      let scene = { groups: [], nodes: [], edges: [], labels: [], width: 640, height: 760 };
+
+      function getCodeLines() {
+        const c = MODEL_CFG[state.ds];
+        const kvDim = c.nKv * c.headDim;
+        return [
+          { t: `# Pre-LN Transformer Block (${c.name}: d=${c.dModel}, GQA ${c.nHead}/${c.nKv})`, nodes: [] },
+          { t: `import torch, torch.nn as nn, torch.nn.functional as F`, nodes: [] },
+          { t: ``, nodes: [] },
+          { t: `class TransformerBlock(nn.Module):`, nodes: ["norm_attn", "attn_block", "norm_ffn", "ffn_block"] },
+          { t: `    def __init__(self, d=${c.dModel}, n_h=${c.nHead}, n_kv=${c.nKv}, ffn=${c.dFfn}):`, nodes: [] },
+          { t: `        super().__init__()`, nodes: [] },
+          { t: `        self.norm1 = RMSNorm(d)                    # pre-attn norm`, nodes: ["norm_attn"], primary: "norm_attn" },
+          { t: `        self.wq = nn.Linear(d, d, bias=False)      # (${c.dModel} -> ${c.dModel})`, nodes: ["qkv_proj"], primary: "qkv_proj" },
+          { t: `        self.wk = nn.Linear(d, ${kvDim}, bias=False)   # KV head dim=${kvDim}`, nodes: ["qkv_proj"] },
+          { t: `        self.wv = nn.Linear(d, ${kvDim}, bias=False)`, nodes: ["qkv_proj"] },
+          { t: `        self.wo = nn.Linear(d, d, bias=False)      # output proj`, nodes: ["o_proj"], primary: "o_proj" },
+          { t: `        self.norm2 = RMSNorm(d)                    # pre-MLP norm`, nodes: ["norm_ffn"], primary: "norm_ffn" },
+          { t: `        self.w_gate = nn.Linear(d, ffn, bias=False) # SwiGLU gate`, nodes: ["gate_up"], primary: "gate_up" },
+          { t: `        self.w_up   = nn.Linear(d, ffn, bias=False)`, nodes: ["gate_up"] },
+          { t: `        self.w_down = nn.Linear(ffn, d, bias=False)`, nodes: ["down_proj"], primary: "down_proj" },
+          { t: ``, nodes: [] },
+          { t: `    def forward(self, x, rope_freqs):  # x: (b, ${c.seqLen}, ${c.dModel})`, nodes: [] },
+          { t: `        h = self.norm1(x)`, nodes: ["norm_attn"] },
+          { t: `        q, k, v = self.wq(h), self.wk(h), self.wv(h)`, nodes: ["qkv_proj"] },
+          { t: `        q, k = apply_rope(q, k, rope_freqs)        # rotary pos`, nodes: ["rope"], primary: "rope" },
+          { t: `        k, v = repeat_kv(k, ${c.nHead / c.nKv}), repeat_kv(v, ${c.nHead / c.nKv})  # GQA`, nodes: ["gqa_sdpa"] },
+          { t: `        attn = F.scaled_dot_product_attention(q, k, v, is_causal=True)`, nodes: ["gqa_sdpa"], primary: "gqa_sdpa" },
+          { t: `        h_attn = self.wo(attn.flatten(-2))`, nodes: ["o_proj"] },
+          { t: `        x = x + h_attn                             # residual add 1`, nodes: ["add_1"], primary: "add_1" },
+          { t: ``, nodes: [] },
+          { t: `        u = self.norm2(x)`, nodes: ["norm_ffn"] },
+          { t: `        act = F.silu(self.w_gate(u)) * self.w_up(u) # SwiGLU`, nodes: ["gate_up", "silu_mul"], primary: "silu_mul" },
+          { t: `        h_ffn = self.w_down(act)                   # (${c.dFfn} -> ${c.dModel})`, nodes: ["down_proj"] },
+          { t: `        return x + h_ffn                           # residual add 2`, nodes: ["add_2"], primary: "add_2" },
+        ];
+      }
+
+      const ANCESTORS = {
+        qkv_proj: ["attn_block"],
+        rope: ["attn_block"],
+        gqa_sdpa: ["attn_block"],
+        o_proj: ["attn_block"],
+        gate_up: ["ffn_block"],
+        silu_mul: ["ffn_block"],
+        down_proj: ["ffn_block"],
+      };
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function calcTextWidth(str, asciiW = 7.0, cjkW = 11.5) {
+        let w = 0;
+        for (const ch of str) w += ch.charCodeAt(0) > 127 ? cjkW : asciiW;
+        return w;
+      }
+
+      function addNodeClass(id) {
+        const cls = [];
+        if (state.selectedNode === id) cls.push("sel");
+        if (state.litNodes.has(id)) cls.push("lit");
+        return cls.join(" ");
+      }
+
+      function parentGroupOf(parent) {
+        return (parent && parent.dataset && parent.dataset.groupId) ? parent.dataset.groupId : null;
+      }
+
+      let pendingBadge = null;
+      function attachNodeEvents(targetEl, id, collapsible, bx, by, isOpen) {
+        if (state.selectedNode === id && collapsible) {
+          pendingBadge = { id, x: bx, y: by, text: isOpen ? "↵ Enter 收起" : "↵ Enter 展开" };
+        }
+        targetEl.addEventListener("click", (e) => { e.stopPropagation(); selectNode(id); });
+        if (collapsible) targetEl.addEventListener("dblclick", (e) => { e.stopPropagation(); toggleExpand(id); });
+      }
+
+      function drawBox(parent, id, x, y, w, h, title, sub, fam, collapsible = false, isOpen = false) {
+        scene.nodes.push({ id, kind: "box", parentId: parentGroupOf(parent), x, y, w, h, title, sub: sub || "", fam });
+        const g = el("g", { class: `node-wrap ${fam} ${addNodeClass(id)}`, "data-node": id }, parent);
+        el("rect", { class: "face", x, y, width: w, height: h, rx: 7 }, g);
+        if (fam === "fam-embedding") el("rect", { class: "bar", x: x + 2, y: y + 1, width: w - 4, height: 3.5, rx: 2 }, g);
+        el("text", { class: "lbl-title", x: x + w / 2, y: sub ? y + h * 0.37 : y + h / 2 }, g).textContent = title;
+        if (sub) el("text", { class: "lbl-sub", x: x + w / 2, y: y + h * 0.69 }, g).textContent = sub;
+        attachNodeEvents(g, id, collapsible, x + w + 8, y + h / 2, isOpen);
+      }
+
+      function drawTrapezoid(parent, id, x, y, w, h, title, sub, fam, widenUp = true) {
+        scene.nodes.push({ id, kind: "trapezoid", widenUp, parentId: parentGroupOf(parent), x, y, w, h, title, sub: sub || "", fam });
+        const g = el("g", { class: `node-wrap ${fam} ${addNodeClass(id)}`, "data-node": id }, parent);
+        const inset = 14;
+        const pts = widenUp
+          ? `${x + inset},${y} ${x + w - inset},${y} ${x + w},${y + h} ${x},${y + h}`
+          : `${x},${y} ${x + w},${y} ${x + w - inset},${y + h} ${x + inset},${y + h}`;
+        el("polygon", { class: "face", points: pts }, g);
+        el("text", { class: "lbl-title", x: x + w / 2, y: sub ? y + h * 0.39 : y + h / 2 }, g).textContent = title;
+        if (sub) el("text", { class: "lbl-sub", x: x + w / 2, y: y + h * 0.72 }, g).textContent = sub;
+        attachNodeEvents(g, id, false, x + w + 8, y + h / 2, false);
+      }
+
+      function drawOpCircle(parent, id, cx, cy, r, symbol, fam = "fam-norm") {
+        scene.nodes.push({ id, kind: "circle", parentId: parentGroupOf(parent), x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, title: symbol, sub: "", fam });
+        const g = el("g", { class: `node-wrap ${fam} ${addNodeClass(id)}`, "data-node": id }, parent);
+        el("circle", { class: "face", cx, cy, r }, g);
+        el("text", { class: "lbl-op", x: cx, y: cy }, g).textContent = symbol;
+        attachNodeEvents(g, id, false, cx + r + 8, cy, false);
+      }
+
+      function drawTextLabel(parent, x, y, text, cls = "lbl-sub", align = "middle") {
+        const w = Math.max(80, calcTextWidth(text, 7.0, 11.5) + 12);
+        const lx = align === "start" ? x : (x - w / 2);
+        scene.labels.push({ x: lx, y: y - 9, w, h: 18, text, align: align === "start" ? "left" : "center", italic: cls === "lbl-io" });
+        const t = el("text", { class: cls, x, y, ...(align !== "middle" ? { "text-anchor": align } : {}) }, parent);
+        t.textContent = text;
+      }
+
+      function makeGroupShell(parent, id, x, y, w, h, title) {
+        scene.groups.push({ id, parentId: parentGroupOf(parent), x, y, w, h, title });
+        const g = el("g", { class: `group-wrap ${addNodeClass(id)}`, "data-node": id }, parent);
+        el("rect", { class: "group-frame", x, y, width: w, height: h, rx: 9 }, g);
+        const contentLayer = el("g", {}, g);
+        contentLayer.dataset.groupId = id;
+        const pillW = Math.min(w - 20, calcTextWidth(title, 7.1, 11.5) + 22);
+        const pillX = x + w / 2 - pillW / 2;
+        const pillG = el("g", { class: "node-wrap", style: "cursor:pointer" }, g);
+        el("rect", { class: "group-title-pill", x: pillX, y: y - 11, width: pillW, height: 22, rx: 6 }, pillG);
+        el("text", { class: "group-title-text", x: pillX + pillW / 2, y: y }, pillG).textContent = title;
+        attachNodeEvents(pillG, id, true, pillX + pillW + 8, y, true);
+        return { g, contentLayer };
+      }
+
+      function parsePathPoints(d) {
+        const pts = [];
+        const re = /[ML]\s*([-\d.]+)\s+([-\d.]+)/g;
+        let m;
+        while ((m = re.exec(d)) !== null) pts.push([Number(m[1]), Number(m[2])]);
+        return pts;
+      }
+
+      function pathArrow(parent, d, cls = "edge-data") {
+        const pts = parsePathPoints(d);
+        if (pts.length >= 2) scene.edges.push({ points: pts, dashed: cls === "edge-skip", arrow: true });
+        el("path", { class: cls, d, "marker-end": "url(#bh-arrow)" }, parent);
+      }
+
+      function pathLine(parent, d, cls = "edge-skip") {
+        const pts = parsePathPoints(d);
+        if (pts.length >= 2) scene.edges.push({ points: pts, dashed: cls === "edge-skip", arrow: false });
+        el("path", { class: cls, d }, parent);
+      }
+
+      function drawEnterBadge(svg, x, y, text, targetId) {
+        const g = el("g", { class: "enter-badge" }, svg);
+        const bw = calcTextWidth(text, 6.8, 11.5) + 18;
+        el("rect", { x, y: y - 11, width: bw, height: 22, rx: 6 }, g);
+        el("text", { x: x + 9, y }, g).textContent = text;
+        g.addEventListener("click", (e) => { e.stopPropagation(); toggleExpand(targetId); });
+      }
+
+      function renderDiagram() {
+        const c = MODEL_CFG[state.ds];
+        const svg = document.getElementById("diagram-svg");
+        svg.innerHTML = "";
+        pendingBadge = null;
+        scene = { groups: [], nodes: [], edges: [], labels: [], width: 640, height: 760 };
+
+        const defs = el("defs", {}, svg);
+        const marker = el("marker", { id: "bh-arrow", viewBox: "0 0 10 10", refX: "8.5", refY: "5", markerWidth: "5.5", markerHeight: "5.5", orient: "auto-start-reverse" }, defs);
+        el("path", { class: "arrow-head", d: "M 0 1.5 L 9 5 L 0 8.5 z" }, marker);
+
+        const W = 640, CX = 320;
+        let y = 24;
+        drawTextLabel(svg, CX, y, `x: (b, ${c.seqLen}, ${c.dModel})`, "lbl-io");
+        const topTapY = y + 20;
+        y += 40;
+
+        pathArrow(svg, `M ${CX} ${y - 26} L ${CX} ${y - 2}`);
+        drawBox(svg, "norm_attn", CX - 125, y, 250, 42, "RMSNorm (pre-attn)", `d=${c.dModel} · eps=1e-6`, "fam-structure");
+        let attnInY = y + 42;
+        y = attnInY + 26;
+
+        let attnExitY;
+        if (!state.expanded.attn_block) {
+          pathArrow(svg, `M ${CX} ${attnInY} L ${CX} ${y - 2}`);
+          drawBox(svg, "attn_block", CX - 140, y, 280, 50, "GQA Attention + RoPE", `${c.nHead}Q / ${c.nKv}KV heads · causal SDPA`, "fam-attention", true, false);
+          attnExitY = y + 50;
+          y = attnExitY + 28;
+        } else {
+          const gStart = y + 4, gW = 360, gX = CX - gW / 2;
+          let ay = gStart + 26;
+          const gH = (ay + 42 + 18 + 38 + 18 + 44 + 18 + 38 + 16) - gStart;
+          pathArrow(svg, `M ${CX} ${attnInY} L ${CX} ${ay - 2}`);
+          const { contentLayer: grp } = makeGroupShell(svg, "attn_block", gX, gStart, gW, gH, "GQA Attention + RoPE");
+
+          drawBox(grp, "qkv_proj", CX - 135, ay, 270, 42, "Q / K / V Linear Proj", `Q:${c.dModel} · KV:${c.nKv * c.headDim}`, "fam-embedding");
+          ay += 42; pathArrow(grp, `M ${CX} ${ay} L ${CX} ${ay + 16}`); ay += 18;
+          drawBox(grp, "rope", CX - 125, ay, 250, 38, "apply_rope(Q, K)", `head_dim=${c.headDim} rotary pos`, "fam-structure");
+          ay += 38; pathArrow(grp, `M ${CX} ${ay} L ${CX} ${ay + 16}`); ay += 18;
+          drawBox(grp, "gqa_sdpa", CX - 135, ay, 270, 44, "Grouped-Query SDPA", `repeat_kv(${c.nHead / c.nKv}) · is_causal=True`, "fam-attention");
+          ay += 44; pathArrow(grp, `M ${CX} ${ay} L ${CX} ${ay + 16}`); ay += 18;
+          drawTrapezoid(grp, "o_proj", CX - 120, ay, 240, 38, "wo Output Proj", `${c.dModel} → ${c.dModel}`, "fam-output", false);
+
+          attnExitY = gStart + gH;
+          y = attnExitY + 28;
+        }
+
+        // Residual skip 1
+        const add1Y = y + 14;
+        const skipX = 96;
+        el("circle", { class: "edge-dot", cx: CX, cy: topTapY, r: 3 }, svg);
+        pathLine(svg, `M ${CX} ${topTapY} L ${skipX} ${topTapY} L ${skipX} ${add1Y}`, "edge-skip");
+        pathArrow(svg, `M ${skipX} ${add1Y} L ${CX - 17} ${add1Y}`, "edge-skip");
+        pathArrow(svg, `M ${CX} ${attnExitY} L ${CX} ${add1Y - 17}`);
+        drawOpCircle(svg, "add_1", CX, add1Y, 15, "+", "fam-norm");
+
+        const midTapY = add1Y + 28;
+        y = add1Y + 46;
+        pathArrow(svg, `M ${CX} ${add1Y + 15} L ${CX} ${y - 2}`);
+        drawBox(svg, "norm_ffn", CX - 125, y, 250, 42, "RMSNorm (pre-MLP)", `d=${c.dModel} · residual stabilized`, "fam-structure");
+        let ffnInY = y + 42;
+        y = ffnInY + 26;
+
+        let ffnExitY;
+        if (!state.expanded.ffn_block) {
+          pathArrow(svg, `M ${CX} ${ffnInY} L ${CX} ${y - 2}`);
+          drawBox(svg, "ffn_block", CX - 140, y, 280, 50, "SwiGLU FeedForward", `${c.dModel} → ${c.dFfn} → ${c.dModel}`, "fam-attention", true, false);
+          ffnExitY = y + 50;
+          y = ffnExitY + 28;
+        } else {
+          const gStart = y + 4, gW = 360, gX = CX - gW / 2;
+          let fy = gStart + 26;
+          const gH = (fy + 42 + 18 + 40 + 18 + 38 + 16) - gStart;
+          pathArrow(svg, `M ${CX} ${ffnInY} L ${CX} ${fy - 2}`);
+          const { contentLayer: grp } = makeGroupShell(svg, "ffn_block", gX, gStart, gW, gH, "SwiGLU FeedForward");
+
+          drawTrapezoid(grp, "gate_up", CX - 130, fy, 260, 42, "w_gate & w_up", `${c.dModel} → 2×${c.dFfn}`, "fam-embedding", true);
+          fy += 42; pathArrow(grp, `M ${CX} ${fy} L ${CX} ${fy + 16}`); fy += 18;
+          drawBox(grp, "silu_mul", CX - 125, fy, 250, 40, "SiLU(gate) ⊙ up", "SwiGLU elementwise gating", "fam-attention");
+          fy += 40; pathArrow(grp, `M ${CX} ${fy} L ${CX} ${fy + 16}`); fy += 18;
+          drawTrapezoid(grp, "down_proj", CX - 125, fy, 250, 38, "w_down Proj", `${c.dFfn} → ${c.dModel}`, "fam-output", false);
+
+          ffnExitY = gStart + gH;
+          y = ffnExitY + 28;
+        }
+
+        // Residual skip 2
+        const add2Y = y + 14;
+        el("circle", { class: "edge-dot", cx: CX, cy: midTapY, r: 3 }, svg);
+        pathLine(svg, `M ${CX} ${midTapY} L ${skipX} ${midTapY} L ${skipX} ${add2Y}`, "edge-skip");
+        pathArrow(svg, `M ${skipX} ${add2Y} L ${CX - 17} ${add2Y}`, "edge-skip");
+        pathArrow(svg, `M ${CX} ${ffnExitY} L ${CX} ${add2Y - 17}`);
+        drawOpCircle(svg, "add_2", CX, add2Y, 15, "+", "fam-norm");
+
+        y = add2Y + 46;
+        pathArrow(svg, `M ${CX} ${add2Y + 15} L ${CX} ${y - 14}`);
+        drawTextLabel(svg, CX, y, `out: (b, ${c.seqLen}, ${c.dModel})`, "lbl-io");
+
+        if (pendingBadge) drawEnterBadge(svg, pendingBadge.x, pendingBadge.y, pendingBadge.text, pendingBadge.id);
+        const totalH = y + 32;
+        scene.width = W; scene.height = totalH;
+        svg.setAttribute("viewBox", `0 0 ${W} ${totalH}`);
+        svg.dataset.baseW = W; svg.dataset.baseH = totalH;
+        applyZoom();
+      }
+
+      function applyZoom() {
+        const svg = document.getElementById("diagram-svg");
+        const scroller = document.getElementById("canvas-scroll");
+        const baseW = Number(svg.dataset.baseW || 640);
+        const baseH = Number(svg.dataset.baseH || 760);
+        if (state.fitMode) {
+          const availW = Math.max(260, scroller.clientWidth - 28);
+          const availH = Math.max(260, scroller.clientHeight - 56);
+          state.zoom = Math.max(0.25, Math.min(availW / baseW, availH / baseH, 1.15));
+        }
+        svg.style.width = `${Math.round(baseW * state.zoom)}px`;
+        svg.style.height = `${Math.round(baseH * state.zoom)}px`;
+        document.getElementById("zoom-fit").textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function highlightSyntax(line) {
+        const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const cIdx = line.indexOf("#");
+        const codePart = cIdx >= 0 ? line.slice(0, cIdx) : line;
+        const cmtPart = cIdx >= 0 ? line.slice(cIdx) : "";
+        let s = esc(codePart);
+        s = s.replace(/\b(import|from|class|def|return|True|False|None|super)\b/g, `<span class="tk-key">$1</span>`);
+        s = s.replace(/\b(\d+(\.\d+)?)\b/g, `<span class="tk-num">$1</span>`);
+        return `<span class="tk-txt">${s}</span>` + (cmtPart ? `<span class="tk-cmt">${esc(cmtPart)}</span>` : "");
+      }
+
+      function renderCode() {
+        const container = document.getElementById("code-scroll");
+        const lines = getCodeLines();
+        container.innerHTML = "";
+        let firstSelRow = null;
+        lines.forEach((item, idx) => {
+          const row = document.createElement("div");
+          const isLinked = item.nodes && item.nodes.length > 0;
+          const isSel = state.selectedNode && isLinked && item.nodes.includes(state.selectedNode);
+          const isPrimary = state.selectedNode && item.primary === state.selectedNode;
+          const isHot = state.hotLineIdx === idx;
+          row.className = "code-row" + (isLinked ? " linked" : "") + (isSel ? " sel" : "") + (isPrimary ? " sel-primary" : "") + (isHot ? " hot" : "");
+          row.dataset.line = idx;
+          const noSpan = document.createElement("span");
+          noSpan.className = "code-no"; noSpan.textContent = String(idx + 1);
+          row.appendChild(noSpan);
+          const codeSpan = document.createElement("span");
+          codeSpan.innerHTML = highlightSyntax(item.t);
+          row.appendChild(codeSpan);
+          if (isLinked) row.addEventListener("click", () => handleCodeClick(idx, item.nodes));
+          if (isPrimary || (isSel && !firstSelRow)) firstSelRow = row;
+          container.appendChild(row);
+        });
+        if (firstSelRow) firstSelRow.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+
+      function selectNode(id) {
+        state.selectedNode = (state.selectedNode === id) ? null : id;
+        state.litNodes.clear(); state.hotLineIdx = null;
+        document.getElementById("active-badge").textContent = state.selectedNode ? `选中模块: ${state.selectedNode}` : "点击代码行高亮左侧模块";
+        renderDiagram(); renderCode();
+      }
+
+      function toggleExpand(id) {
+        if (!(id in state.expanded)) return;
+        state.expanded[id] = !state.expanded[id];
+        state.fitMode = true; renderDiagram();
+      }
+
+      function handleCodeClick(lineIdx, nodeIds) {
+        state.selectedNode = null; state.hotLineIdx = lineIdx; state.litNodes = new Set(nodeIds);
+        for (const nid of nodeIds) {
+          for (const anc of (ANCESTORS[nid] || [])) state.expanded[anc] = true;
+        }
+        state.fitMode = true;
+        document.getElementById("active-badge").textContent = `第 ${lineIdx + 1} 行 → ${nodeIds.join(", ")}`;
+        renderDiagram();
+        document.querySelectorAll(".code-row").forEach((el, i) => {
+          el.classList.remove("sel", "sel-primary", "hot");
+          if (i === lineIdx) el.classList.add("hot");
+        });
+      }
+
+      function applyTheme() {
+        const isLight = state.theme === "light";
+        document.getElementById("app").classList.toggle("theme-light", isLight);
+        document.body.style.background = isLight ? "#f8fafc" : "#0b0b0c";
+        document.getElementById("btn-theme").textContent = isLight ? "🌙 暗色" : "☀️ 日间";
+      }
+
+      function escXml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+      }
+
+      function serializeToDrawioXml(sc, dsName, isLight) {
+        const pal = isLight ? {
+          bg: "#f8fafc", text: "#0f172a", sub: "#475569", edge: "#64748b", edgeSkip: "#94a3b8",
+          groupBg: "#f1f5f9", groupStroke: "#94a3b8",
+          "fam-embedding": { fill: "#fdf2f8", stroke: "#db2777" },
+          "fam-attention": { fill: "#eef2ff", stroke: "#4f46e5" },
+          "fam-structure": { fill: "#f1f5f9", stroke: "#64748b" },
+          "fam-norm":      { fill: "#e2e8f0", stroke: "#64748b" },
+          "fam-output":    { fill: "#f0fdfa", stroke: "#0d9488" },
+        } : {
+          bg: "#0b0b0c", text: "#f3f4f6", sub: "#9ca3af", edge: "#9ca3af", edgeSkip: "#7c8494",
+          groupBg: "#14161b", groupStroke: "#3f4552",
+          "fam-embedding": { fill: "#2b161d", stroke: "#8f4259" },
+          "fam-attention": { fill: "#1b172c", stroke: "#6b56b3" },
+          "fam-structure": { fill: "#17191f", stroke: "#555c6a" },
+          "fam-norm":      { fill: "#181a20", stroke: "#636b7a" },
+          "fam-output":    { fill: "#102624", stroke: "#2f857a" },
+        };
+        const groupById = {}, groupCellId = {};
+        sc.groups.forEach((g, idx) => { groupById[g.id] = g; groupCellId[g.id] = `grp_${idx}_${g.id}`; });
+        const lines = [
+          `<?xml version="1.0" encoding="UTF-8"?>`,
+          `<mxfile host="app.diagrams.net" agent="dl-byhand-walkthrough" version="24.7.17">`,
+          `  <diagram id="diag_${escXml(dsName)}" name="${escXml(dsName)}">`,
+          `    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${Math.ceil(sc.width + 80)}" pageHeight="${Math.ceil(sc.height + 80)}" background="${pal.bg}">`,
+          `      <root>`,
+          `        <mxCell id="0"/>`,
+          `        <mxCell id="1" parent="0"/>`,
+        ];
+        sc.groups.forEach((g, idx) => {
+          const cid = groupCellId[g.id];
+          const pG = g.parentId && groupById[g.parentId] ? groupById[g.parentId] : null;
+          const style = `swimlane;startSize=24;rounded=1;arcSize=8;dashed=1;dashPattern=4 3;container=1;collapsible=0;whiteSpace=wrap;html=1;fontStyle=1;fontSize=11;fillColor=${pal.groupBg};strokeColor=${pal.groupStroke};fontColor=${pal.text};swimlaneFillColor=${pal.groupBg};`;
+          lines.push(`        <mxCell id="${escXml(cid)}" value="${escXml(g.title)}" style="${style}" vertex="1" parent="${escXml(pG ? groupCellId[pG.id] : "1")}">`);
+          lines.push(`          <mxGeometry x="${(pG ? g.x - pG.x : g.x).toFixed(1)}" y="${(pG ? g.y - pG.y : g.y).toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}" as="geometry"/>`);
+          lines.push(`        </mxCell>`);
+        });
+        sc.nodes.forEach((n, idx) => {
+          const pG = n.parentId && groupById[n.parentId] ? groupById[n.parentId] : null;
+          const col = pal[n.fam] || pal["fam-structure"];
+          const rawLabel = n.sub ? `<b>${escXml(n.title)}</b><br/><font style="font-size:10px" color="${pal.sub}">${escXml(n.sub)}</font>` : `<b>${escXml(n.title)}</b>`;
+          const shape = n.kind === "trapezoid"
+            ? `shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1;size=14;${n.widenUp ? "" : "flipV=1;"}whiteSpace=wrap;html=1;`
+            : n.kind === "circle" ? `ellipse;whiteSpace=wrap;html=1;aspect=fixed;` : `rounded=1;whiteSpace=wrap;html=1;arcSize=14;`;
+          const style = `${shape}fillColor=${col.fill};strokeColor=${col.stroke};fontColor=${pal.text};strokeWidth=1.5;verticalAlign=middle;`;
+          lines.push(`        <mxCell id="node_${idx}_${escXml(n.id)}" value="${escXml(rawLabel)}" style="${style}" vertex="1" parent="${escXml(pG ? groupCellId[pG.id] : "1")}">`);
+          lines.push(`          <mxGeometry x="${(pG ? n.x - pG.x : n.x).toFixed(1)}" y="${(pG ? n.y - pG.y : n.y).toFixed(1)}" width="${n.w.toFixed(1)}" height="${n.h.toFixed(1)}" as="geometry"/>`);
+          lines.push(`        </mxCell>`);
+        });
+        sc.labels.forEach((lbl, idx) => {
+          const style = `text;html=1;align=${lbl.align};verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontColor=${pal.sub};fontSize=11;${lbl.italic ? "fontStyle=2;" : ""}`;
+          lines.push(`        <mxCell id="lbl_${idx}" value="${escXml(lbl.text)}" style="${style}" vertex="1" parent="1">`);
+          lines.push(`          <mxGeometry x="${lbl.x.toFixed(1)}" y="${lbl.y.toFixed(1)}" width="${lbl.w.toFixed(1)}" height="${lbl.h.toFixed(1)}" as="geometry"/>`);
+          lines.push(`        </mxCell>`);
+        });
+        sc.edges.forEach((e, idx) => {
+          const src = e.points[0], dst = e.points[e.points.length - 1], mid = e.points.slice(1, -1);
+          const style = `edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=${e.dashed ? pal.edgeSkip : pal.edge};strokeWidth=1.4;endArrow=${e.arrow ? "classic" : "none"};endFill=${e.arrow ? 1 : 0};dashed=${e.dashed ? 1 : 0};`;
+          lines.push(`        <mxCell id="edge_${idx}" value="" style="${style}" edge="1" parent="1">`);
+          lines.push(`          <mxGeometry relative="1" as="geometry">`);
+          lines.push(`            <mxPoint x="${src[0].toFixed(1)}" y="${src[1].toFixed(1)}" as="sourcePoint"/>`);
+          lines.push(`            <mxPoint x="${dst[0].toFixed(1)}" y="${dst[1].toFixed(1)}" as="targetPoint"/>`);
+          if (mid.length > 0) {
+            lines.push(`            <Array as="points">`);
+            mid.forEach(p => lines.push(`              <mxPoint x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}"/>`));
+            lines.push(`            </Array>`);
+          }
+          lines.push(`          </mxGeometry>`);
+          lines.push(`        </mxCell>`);
+        });
+        lines.push(`      </root>`, `    </mxGraphModel>`, `  </diagram>`, `</mxfile>`);
+        return lines.join("\n");
+      }
+
+      document.querySelectorAll("[data-ds]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.ds === state.ds);
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-ds]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.ds = btn.dataset.ds;
+          renderDiagram(); renderCode();
+        });
+      });
+      document.getElementById("btn-expand-all").addEventListener("click", () => { for (const k of Object.keys(state.expanded)) state.expanded[k] = true; state.fitMode = true; renderDiagram(); });
+      document.getElementById("btn-collapse-all").addEventListener("click", () => { for (const k of Object.keys(state.expanded)) state.expanded[k] = false; state.fitMode = true; renderDiagram(); });
+      document.getElementById("zoom-in").addEventListener("click", () => { state.fitMode = false; state.zoom = Math.min(2.2, state.zoom * 1.18); applyZoom(); });
+      document.getElementById("zoom-out").addEventListener("click", () => { state.fitMode = false; state.zoom = Math.max(0.25, state.zoom / 1.18); applyZoom(); });
+      document.getElementById("zoom-fit").addEventListener("click", () => { state.fitMode = true; applyZoom(); });
+      document.getElementById("diagram-svg").addEventListener("click", () => {
+        state.selectedNode = null; state.litNodes.clear(); state.hotLineIdx = null;
+        document.getElementById("active-badge").textContent = "点击代码行高亮左侧模块";
+        renderDiagram(); renderCode();
+      });
+      document.getElementById("btn-theme").addEventListener("click", () => { state.theme = state.theme === "light" ? "dark" : "light"; applyTheme(); });
+      document.getElementById("btn-export-drawio").addEventListener("click", () => {
+        const c = MODEL_CFG[state.ds];
+        const xml = serializeToDrawioXml(scene, `TransformerBlock_${c.name}`, state.theme === "light");
+        const box = document.getElementById("drawio-xml-box");
+        box.value = xml; box.textContent = xml;
+        document.getElementById("drawio-summary").textContent = `当前状态：${c.name} (${c.dModel}D) · ${state.theme === "light" ? "日间" : "暗色"}主题 · ${scene.groups.length} 个容器 / ${scene.nodes.length} 个模块 / ${scene.edges.length} 条连线`;
+        document.getElementById("btn-copy-drawio").textContent = "复制 XML";
+        document.getElementById("drawio-modal").classList.add("open");
+      });
+      document.getElementById("btn-close-drawio").addEventListener("click", () => document.getElementById("drawio-modal").classList.remove("open"));
+      document.getElementById("drawio-modal").addEventListener("click", (e) => { if (e.target.id === "drawio-modal") document.getElementById("drawio-modal").classList.remove("open"); });
+      document.getElementById("btn-copy-drawio").addEventListener("click", async () => {
+        const box = document.getElementById("drawio-xml-box");
+        try { await navigator.clipboard.writeText(box.value); } catch { box.select(); document.execCommand("copy"); }
+        document.getElementById("btn-copy-drawio").textContent = "已复制 ✓";
+      });
+      document.getElementById("btn-download-drawio").addEventListener("click", () => {
+        const blob = new Blob([document.getElementById("drawio-xml-box").value], { type: "application/xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = `transformer_block_${state.ds}.drawio`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") document.getElementById("drawio-modal").classList.remove("open");
+        else if (e.key === "Enter" && state.selectedNode && (state.selectedNode in state.expanded)) { e.preventDefault(); toggleExpand(state.selectedNode); }
+        else if (e.key === "0") { state.fitMode = true; applyZoom(); }
+        else if (e.key === "=" || e.key === "+") { state.fitMode = false; state.zoom = Math.min(2.2, state.zoom * 1.15); applyZoom(); }
+        else if (e.key === "-") { state.fitMode = false; state.zoom = Math.max(0.25, state.zoom / 1.15); applyZoom(); }
+      });
+      window.addEventListener("resize", () => { if (state.fitMode) applyZoom(); });
+
+      applyTheme(); renderDiagram(); renderCode();
+      if (params.get("export") === "drawio") document.getElementById("btn-export-drawio").click();
+      const lineParam = params.get("line");
+      if (lineParam !== null) {
+        const li = Number(lineParam), lines = getCodeLines();
+        if (lines[li] && lines[li].nodes.length) handleCodeClick(li, lines[li].nodes);
+      }
+    })();
+  </script>
+</body>
+</html>
